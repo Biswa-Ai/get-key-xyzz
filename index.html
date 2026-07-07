@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TITANIC Key System</title>
+    <style>
+        :root {
+            --bg-color: #0d0b18;
+            --card-bg: #161224;
+            --accent-color: #ffcc00;
+            --success-color: #2ecc71;
+            --text-color: #ffffff;
+            --muted-text: #a5a1b8;
+        }
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .wrapper {
+            background-color: var(--card-bg);
+            border: 1px solid #2a2447;
+            border-radius: 16px;
+            padding: 30px;
+            width: 100%;
+            max-width: 450px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+        }
+        h1 { color: var(--accent-color); margin: 0 0 5px 0; font-size: 24px; font-weight: 800; text-transform: uppercase; }
+        .dev-tag { color: var(--muted-text); font-size: 13px; margin-bottom: 25px; }
+        .step-indicator { font-weight: bold; color: var(--accent-color); margin-bottom: 15px; font-size: 14px; }
+        
+        /* Timer Utility */
+        .timer-circle {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background: #201a33;
+            border: 3px solid var(--accent-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 20px auto;
+            font-size: 20px;
+            font-weight: bold;
+        }
+        
+        /* Buttons & Content blocks */
+        .btn {
+            background-color: var(--accent-color);
+            color: #000;
+            border: none;
+            padding: 14px;
+            width: 100%;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 15px;
+        }
+        .btn:disabled { background-color: #3b3554; color: var(--muted-text); cursor: not-allowed; }
+        .poster-slot {
+            background: #1f1a36;
+            border: 2px dashed #3b3554;
+            padding: 40px 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        
+        /* State Blocks Management */
+        .panel { display: none; }
+        .panel.active { display: block; }
+        
+        .loading-text { color: var(--accent-color); font-style: italic; margin: 15px 0; }
+        .key-box {
+            background: #0d0b18;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid var(--accent-color);
+            font-family: monospace;
+            font-size: 18px;
+            color: var(--success-color);
+            margin: 15px 0;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+
+<div class="wrapper">
+    <h1>TITANIC</h1>
+    <div class="dev-tag">Developer by Biswajit Rabha</div>
+
+    <div id="panel-gateway" class="panel active">
+        <p>Verification Check Required</p>
+        <button class="btn" id="gateBtn">Continue to Verification</button>
+        <div id="gateLoading" class="loading-text" style="display:none;">Verifying Connection Layer...</div>
+    </div>
+
+    <div id="panel-loop" class="panel">
+        <div class="step-indicator" id="loop-step-title">Progress: Etapa 1 de 8</div>
+        <p>Please wait for the current session validation to complete below.</p>
+        
+        <div class="timer-circle" id="countdown-view">18</div>
+        <button class="btn" id="loop-next-btn" disabled>Continue to Next Step</button>
+    </div>
+
+    <div id="panel-verify" class="panel">
+        <div class="step-indicator">Security Gateway Check</div>
+        <p style="font-size:14px; color: var(--muted-text);">Click the placement offer below to validate organic user interaction.</p>
+        
+        <div class="poster-slot" id="ad-mock-slot">
+            <h4 style="margin:0 0 10px 0; color:var(--accent-color);">[ Verification Sponsor Content ]</h4>
+            <p style="margin:0; font-size:12px;">Click here to check details and return back.</p>
+        </div>
+        
+        <div id="verify-status-text" class="loading-text" style="display:none;">Liberando o acesso...</div>
+        <button class="btn" id="verify-final-btn" style="display:none; background-color: var(--success-color); color:#fff;">Clique para Continuar</button>
+    </div>
+
+    <div id="panel-final" class="panel">
+        <div class="step-indicator" style="color: var(--success-color);">Verification Complete!</div>
+        <p>Your unique security authentication token has been generated.</p>
+        
+        <div class="key-box" id="key-display-field">GENERATING...</div>
+        <button class="btn" id="copy-btn">Copy Secure Key</button>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, set } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+    const firebaseConfig = {
+        databaseURL: "https://titenic-injector-default-rtdb.firebaseio.com/"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const database = getDatabase(app);
+
+    // Global Workflow State Monitoring Variables
+    let currentStep = 1;
+    const totalSteps = 8;
+    let countdownInterval;
+
+    // Dom elements mappings
+    const switchPanel = (targetId) => {
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        document.getElementById(targetId).classList.add('active');
+    };
+
+    // Step 1 Flow Control (Gateway Setup)
+    document.getElementById('gateBtn').addEventListener('click', () => {
+        document.getElementById('gateLoading').style.display = 'block';
+        setTimeout(() => {
+            document.getElementById('gateLoading').style.display = 'none';
+            initiateLoopStep(1);
+        }, 1500);
+    });
+
+    // Core Loop Setup Tracker
+    function initiateLoopStep(step) {
+        currentStep = step;
+        switchPanel('panel-loop');
+        document.getElementById('loop-step-title').innerText = `Progress: Etapa ${currentStep} de ${totalSteps}`;
+        
+        let timeLeft = 18;
+        const display = document.getElementById('countdown-view');
+        const nextBtn = document.getElementById('loop-next-btn');
+        
+        display.innerText = timeLeft;
+        nextBtn.disabled = true;
+
+        clearInterval(countdownInterval);
+        countdownInterval = setInterval(() => {
+            timeLeft--;
+            display.innerText = timeLeft;
+            if(timeLeft <= 0) {
+                clearInterval(countdownInterval);
+                nextBtn.disabled = false;
+            }
+        }, 1000);
+    }
+
+    // Loop Button Progression Rules
+    document.getElementById('loop-next-btn').addEventListener('click', () => {
+        // Drop straight into interaction wall layout before passing step threshold
+        switchPanel('panel-verify');
+        document.getElementById('verify-status-text').style.display = 'none';
+        document.getElementById('verify-final-btn').style.display = 'none';
+    });
+
+    // Content Verification Anchor Point Mock Interaction Trackers
+    document.getElementById('ad-mock-slot').addEventListener('click', () => {
+        window.open('https://example.com', '_blank'); // Open placement link targets
+        
+        const statusText = document.getElementById('verify-status-text');
+        statusText.style.display = 'block';
+        statusText.innerText = "Liberando o acesso...";
+        
+        setTimeout(() => {
+            statusText.style.display = 'none';
+            document.getElementById('verify-final-btn').style.display = 'block';
+        }, 2000);
+    });
+
+    // Final Validation Progression Steps Rules
+    document.getElementById('verify-final-btn').addEventListener('click', () => {
+        if (currentStep < totalSteps) {
+            initiateLoopStep(currentStep + 1);
+        } else {
+            generateAndRegisterToken();
+        }
+    });
+
+    // Engine Core Cryptographic Token Generator Logic 
+    function generateAndRegisterToken() {
+        switchPanel('panel-final');
+        
+        // Dynamic time windows calculator mapping ranges array formats
+        const timeWindows = [60000, 1800000, 3600000, 86400000]; // 1m, 30m, 1h, 24h intervals in ms
+        const selectedExpiry = timeWindows[Math.floor(Math.random() * timeWindows.length)];
+        
+        const entropyPool = '0123456789ABCDEF';
+        let randomHash = '';
+        for (let i = 0; i < 10; i++) {
+            randomHash += entropyPool.charAt(Math.floor(Math.random() * entropyPool.length));
+        }
+        
+        const keyString = `BISWA-${randomHash}`;
+        
+        // Push configuration matrices into Firebase nodes directly
+        set(ref(database, 'licensing/generated_keys/' + keyString), {
+            status: "active",
+            validity_duration_ms: selectedExpiry,
+            device_id: "",
+            created_at: Date.now()
+        }).then(() => {
+            document.getElementById('key-display-field').innerText = keyString;
+        }).catch((err) => {
+            document.getElementById('key-display-field').innerText = "Database Push Error";
+            console.error(err);
+        });
+    }
+
+    // Clipboard Handling Engine APIs
+    document.getElementById('copy-btn').addEventListener('click', () => {
+        const txt = document.getElementById('key-display-field').innerText;
+        navigator.clipboard.writeText(txt).then(() => {
+            alert('Key copied securely!');
+        });
+    });
+</script>
+
+</body>
+  </html>
+    
